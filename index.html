@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Series Swiper</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: white;
+            overflow: hidden;
+        }
+        
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        header {
+            text-align: center;
+            padding: 10px 0;
+        }
+        
+        header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            font-size: 12px;
+            color: #888;
+        }
+        
+        .card-container {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 0;
+        }
+        
+        .card {
+            width: 100%;
+            max-width: 320px;
+            height: 480px;
+            background: #2a2a4a;
+            border-radius: 20px;
+            position: absolute;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            overflow: hidden;
+            touch-action: none;
+            cursor: grab;
+            transition: transform 0.1s;
+        }
+        
+        .card.dragging {
+            cursor: grabbing;
+            transition: none;
+        }
+        
+        .card-poster {
+            width: 100%;
+            height: 320px;
+            object-fit: cover;
+            background: #333;
+        }
+        
+        .card-info {
+            padding: 15px;
+        }
+        
+        .card-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .card-meta {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 10px;
+        }
+        
+        .card-description {
+            font-size: 13px;
+            color: #ccc;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .swipe-indicator {
+            position: absolute;
+            top: 20px;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        
+        .swipe-indicator.left {
+            left: 20px;
+            background: #e74c3c;
+            transform: rotate(-15deg);
+        }
+        
+        .swipe-indicator.right {
+            right: 20px;
+            background: #2ecc71;
+            transform: rotate(15deg);
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 20px 0;
+        }
+        
+        .btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .btn:active {
+            transform: scale(0.95);
+        }
+        
+        .btn-seen {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        .btn-skip {
+            background: #888;
+            color: white;
+            width: 50px;
+            height: 50px;
+            font-size: 18px;
+        }
+        
+        .btn-watchlist {
+            background: #2ecc71;
+            color: white;
+        }
+        
+        /* Rating modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.show {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: #2a2a4a;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 300px;
+        }
+        
+        .modal-title {
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+        
+        .rating-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+        
+        .rating-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 15px;
+            border: none;
+            font-size: 40px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .rating-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .rating-btn.liked {
+            background: #2ecc71;
+        }
+        
+        .rating-btn.disliked {
+            background: #e74c3c;
+        }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #444;
+            margin-bottom: 10px;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        
+        .tab.active {
+            border-bottom-color: #2ecc71;
+            color: #2ecc71;
+        }
+        
+        .list-view {
+            display: none;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .list-view.show {
+            display: flex;
+        }
+        
+        .swipe-view.hide {
+            display: none;
+        }
+        
+        .list-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        
+        .list-item {
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            background: #2a2a4a;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .list-item img {
+            width: 60px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 5px;
+        }
+        
+        .list-item-info {
+            flex: 1;
+        }
+        
+        .list-item-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .list-item-meta {
+            font-size: 12px;
+            color: #888;
+        }
+        
+        .list-item-rating {
+            font-size: 20px;
+        }
+        
+        .back-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            padding: 10px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Swipe View -->
+    <div class="container swipe-view" id="swipeView">
+        <header>
+            <h1>🎬 Series Swiper</h1>
+            <div class="stats">
+                <span>👁️ Gezien: <span id="seenCount">0</span></span>
+                <span>📺 Watchlist: <span id="watchlistCount">0</span></span>
+            </div>
+        </header>
+        
+        <div class="card-container" id="cardContainer">
+            <div class="loading">Series laden...</div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn btn-seen" onclick="markSeen()" title="Gezien">👁️</button>
+            <button class="btn btn-skip" onclick="skip()" title="Skip">⏭️</button>
+            <button class="btn btn-watchlist" onclick="addToWatchlist()" title="Watchlist">➕</button>
+        </div>
+        
+        <div class="tabs">
+            <div class="tab" onclick="showList('seen')">👁️ Gezien</div>
+            <div class="tab" onclick="showList('watchlist')">📺 Watchlist</div>
+        </div>
+    </div>
+    
+    <!-- List View -->
+    <div class="list-view" id="listView">
+        <header style="padding: 10px 20px; display: flex; align-items: center;">
+            <button class="back-btn" onclick="hideList()">← Terug</button>
+            <h2 id="listTitle" style="flex:1; text-align: center;">Lijst</h2>
+        </header>
+        <div class="list-content" id="listContent"></div>
+    </div>
+    
+    <!-- Rating Modal -->
+    <div class="modal" id="ratingModal">
+        <div class="modal-content">
+            <div class="modal-title">Vond je <span id="ratingSeriesName"></span> leuk?</div>
+            <div class="rating-buttons">
+                <button class="rating-btn disliked" onclick="rateSeries(false)">👎</button>
+                <button class="rating-btn liked" onclick="rateSeries(true)">👍</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // TMDB API (free, no key needed for basic data via proxy)
+        const TMDB_IMG = 'https://image.tmdb.org/t/p/w500';
+        
+        // Series data - popular series from 2020+
+        let allSeries = [];
+        let currentIndex = 0;
+        let currentCard = null;
+        let pendingRating = null;
+        
+        // User data
+        let userData = {
+            seen: [],      // [{id, title, poster, liked: bool}]
+            watchlist: [], // [{id, title, poster}]
+            skipped: []    // [id]
+        };
+        
+        // Load from localStorage
+        function loadData() {
+            const saved = localStorage.getItem('seriesSwiper');
+            if (saved) {
+                userData = JSON.parse(saved);
+                updateStats();
+            }
+        }
+        
+        function saveData() {
+            localStorage.setItem('seriesSwiper', JSON.stringify(userData));
+            updateStats();
+        }
+        
+        function updateStats() {
+            document.getElementById('seenCount').textContent = userData.seen.length;
+            document.getElementById('watchlistCount').textContent = userData.watchlist.length;
+        }
+        
+        // Popular series 2020+ (hardcoded for speed, no API needed)
+        const popularSeries = [
+            { id: 1, title: "Squid Game", year: "2021", poster: "https://image.tmdb.org/t/p/w500/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg", description: "Honderden mensen met geldproblemen accepteren een uitnodiging om mee te doen aan kinderspelletjes voor een kans op 45,6 miljard won." },
+            { id: 2, title: "Wednesday", year: "2022", poster: "https://image.tmdb.org/t/p/w500/9PFonBhy4cQy7Jz20NpMygczOkv.jpg", description: "Wednesday Addams onderzoekt een moordzaak op Nevermore Academy terwijl ze haar opkomende paranormale krachten ontdekt." },
+            { id: 3, title: "The Bear", year: "2022", poster: "https://image.tmdb.org/t/p/w500/sHFlbKS3WLqMnp9t2ghADIJFnuQ.jpg", description: "Een jonge chef keert terug naar Chicago om het broodjesrestaurant van zijn familie te runnen na een familietragedie." },
+            { id: 4, title: "House of the Dragon", year: "2022", poster: "https://image.tmdb.org/t/p/w500/7QMsOTMUswlwxJP0rTTZfmz2tX2.jpg", description: "De geschiedenis van het huis Targaryen, 200 jaar voor de gebeurtenissen in Game of Thrones." },
+            { id: 5, title: "Severance", year: "2022", poster: "https://image.tmdb.org/t/p/w500/lFf6LLrQjYldcZItzOkGmMMigP7.jpg", description: "Werknemers ondergaan een procedure die hun herinneringen scheidt tussen werk en privé." },
+            { id: 6, title: "The Last of Us", year: "2023", poster: "https://image.tmdb.org/t/p/w500/uKvVjHNqB5VmOrdxqAt2F7J78ED.jpg", description: "Joel moet de tiener Ellie door post-apocalyptisch Amerika smokkelen." },
+            { id: 7, title: "Beef", year: "2023", poster: "https://image.tmdb.org/t/p/w500/hGH37TdJOzBhSRx3ocJLvwNLvtx.jpg", description: "Een road rage incident escaleert tot een vendetta tussen twee vreemden." },
+            { id: 8, title: "Shogun", year: "2024", poster: "https://image.tmdb.org/t/p/w500/7O4iVfOMQmdCSxhOg1WnzG1AgmT.jpg", description: "Een Engelse zeeman wordt politiek pion in het feodale Japan van 1600." },
+            { id: 9, title: "Baby Reindeer", year: "2024", poster: "https://image.tmdb.org/t/p/w500/pqLsaQbKpPFnS3N8JsNaVxsrDGi.jpg", description: "Een comedian wordt gestalkt door een kwetsbare vrouw die hij ontmoette op zijn werk." },
+            { id: 10, title: "Fallout", year: "2024", poster: "https://image.tmdb.org/t/p/w500/AnsSKR9LuK0T9bAocKuCMElyBUH.jpg", description: "In een post-nucleaire wereld volgen we overlevenden in en buiten de Vaults." },
+            { id: 11, title: "True Detective: Night Country", year: "2024", poster: "https://image.tmdb.org/t/p/w500/pB6rRIqKUvLLDMiL2tPMGFGV0U6.jpg", description: "Twee rechercheurs onderzoeken verdwijningen in Alaska tijdens de poolnacht." },
+            { id: 12, title: "3 Body Problem", year: "2024", poster: "https://image.tmdb.org/t/p/w500/cOOq9TAQpwvvcrcyi0CNL4S4FED.jpg", description: "Wetenschappers ontdekken signalen van een buitenaardse beschaving." },
+            { id: 13, title: "Ripley", year: "2024", poster: "https://image.tmdb.org/t/p/w500/vALREomyD6jnd4khJHGGZE6eTCD.jpg", description: "Een oplichter neemt de identiteit van een rijke man over in 1960s Italië." },
+            { id: 14, title: "The Gentlemen", year: "2024", poster: "https://image.tmdb.org/t/p/w500/gG5aLev3dKcMu0iOCj0MzBPdLSR.jpg", description: "Een aristocraat erft een landgoed met een verborgen wietimperium." },
+            { id: 15, title: "Slow Horses", year: "2022", poster: "https://image.tmdb.org/t/p/w500/uItiq3RSFiJTob4woXpyOhYRJZS.jpg", description: "Gedegradeerde MI5-agenten krijgen een tweede kans bij risicovolle operaties." },
+            { id: 16, title: "The White Lotus", year: "2021", poster: "https://image.tmdb.org/t/p/w500/m8V6Ss41XIpaQKkFVJvE7krrEVH.jpg", description: "Rijke gasten en personeel in een luxe resort met donkere geheimen." },
+            { id: 17, title: "Andor", year: "2022", poster: "https://image.tmdb.org/t/p/w500/59SVNwLfoMnZPPB6ukW6dlPxAdI.jpg", description: "De vormende jaren van rebellenspion Cassian Andor in het Star Wars universum." },
+            { id: 18, title: "Pachinko", year: "2022", poster: "https://image.tmdb.org/t/p/w500/dSr6k3SqYCCblmCbTXrIoLB43cm.jpg", description: "De saga van een Koreaanse familie over vier generaties." },
+            { id: 19, title: "Bad Sisters", year: "2022", poster: "https://image.tmdb.org/t/p/w500/mtJwRsLsJgNkMKqEwXXepgc0peX.jpg", description: "Vijf zussen proberen de misbruikende man van hun zus te vermoorden." },
+            { id: 20, title: "Only Murders in the Building", year: "2021", poster: "https://image.tmdb.org/t/p/w500/7qubOJjR7EXNbMylKmDMjGnXzbM.jpg", description: "Drie true crime fans lossen moorden op in hun appartementencomplex." },
+            { id: 21, title: "Ted Lasso", year: "2020", poster: "https://image.tmdb.org/t/p/w500/5fhZdwP1DVJ0FyVH6vrFdHwpXIn.jpg", description: "Een American football coach traint een Engels voetbalteam." },
+            { id: 22, title: "The Morning Show", year: "2019", poster: "https://image.tmdb.org/t/p/w500/xZqpTpMrgfHiZizEEqL9oPfbuBy.jpg", description: "Drama achter de schermen van een ochtendnieuwsshow." },
+            { id: 23, title: "Euphoria", year: "2019", poster: "https://image.tmdb.org/t/p/w500/jtnfNzqZwN4E32FGGxx1YZaBWWf.jpg", description: "Tieners navigeren door drugs, seks en trauma op de middelbare school." },
+            { id: 24, title: "Succession", year: "2018", poster: "https://image.tmdb.org/t/p/w500/7HW47XbkNQ5fiwQFYGWdw9gs144.jpg", description: "De Roy familie strijdt om controle over hun media-imperium." },
+            { id: 25, title: "Industry", year: "2020", poster: "https://image.tmdb.org/t/p/w500/3zzlJFqnu38WF6NHqpz8SUwPMoI.jpg", description: "Jonge bankiers vechten om een vaste baan in Londen." },
+            { id: 26, title: "Hacks", year: "2021", poster: "https://image.tmdb.org/t/p/w500/MdLSwZBLCFuLJQNdVb37S9qcfn.jpg", description: "Een legendarische comedian werkt samen met een jonge schrijfster." },
+            { id: 27, title: "Abbott Elementary", year: "2021", poster: "https://image.tmdb.org/t/p/w500/7gTFmrGBVl4I4alPmLmOSQF6fJC.jpg", description: "Docenten op een onderbekostigde basisschool in Philadelphia." },
+            { id: 28, title: "Reservation Dogs", year: "2021", poster: "https://image.tmdb.org/t/p/w500/qNDsTYj9UePt8FGigw5SnyEOcEP.jpg", description: "Indigenous tieners in Oklahoma dromen van Californië." },
+            { id: 29, title: "Station Eleven", year: "2021", poster: "https://image.tmdb.org/t/p/w500/w3RlpVTVrQ6vqhKhJZwfgvxEnWC.jpg", description: "Overlevenden van een pandemie vinden elkaar jaren later." },
+            { id: 30, title: "Yellowjackets", year: "2021", poster: "https://image.tmdb.org/t/p/w500/gNwKdTrakFVavqECXsYUJfI48qj.jpg", description: "Een meisjes voetbalteam overleeft een vliegtuigcrash in de wildernis." },
+            { id: 31, title: "From", year: "2022", poster: "https://image.tmdb.org/t/p/w500/cjXLrg4R7FRPFafvuQ3SS9ZzTKu.jpg", description: "Inwoners van een mysterieuze stad kunnen niet ontsnappen." },
+            { id: 32, title: "Dark", year: "2017", poster: "https://image.tmdb.org/t/p/w500/apbrbWs8M9lyOpJYU5WXrpFbk1Z.jpg", description: "Kinderen verdwijnen in een Duits stadje met tijdreisgeheimen." },
+            { id: 33, title: "1899", year: "2022", poster: "https://image.tmdb.org/t/p/w500/8KQGMmL8pKZkLCbFqEVHybNO2hM.jpg", description: "Migranten op een schip ontdekken een verlaten schip met mysterieuze lading." },
+            { id: 34, title: "Silo", year: "2023", poster: "https://image.tmdb.org/t/p/w500/2xsLGaJReZAhO9xQPwdTVS8F9rZ.jpg", description: "Mensen leven in een ondergrondse silo en mogen niet vragen waarom." },
+            { id: 35, title: "For All Mankind", year: "2019", poster: "https://image.tmdb.org/t/p/w500/4KJvMgYEHNF8xhVJGc8eGkCHQmS.jpg", description: "Alternatieve geschiedenis waar de space race nooit stopte." },
+            { id: 36, title: "Invincible", year: "2021", poster: "https://image.tmdb.org/t/p/w500/yDWJYRAwMNKbIYT8ZB33qy84uzO.jpg", description: "Een tiener ontdekt dat zijn vader de machtigste superheld is." },
+            { id: 37, title: "Arcane", year: "2021", poster: "https://image.tmdb.org/t/p/w500/fqldf2t8ztc9aiwn3k6mlX3tvRT.jpg", description: "Twee zussen vechten in een oorlog tussen steden in League of Legends." },
+            { id: 38, title: "Blue Eye Samurai", year: "2023", poster: "https://image.tmdb.org/t/p/w500/gzNebE5bppHALxALgHV4xqZMpbB.jpg", description: "Een halfbloed samurai zoekt wraak in feodaal Japan." },
+            { id: 39, title: "Scavengers Reign", year: "2023", poster: "https://image.tmdb.org/t/p/w500/8EAqYtCVcBHNZ0iZ3ooJvCnHhXC.jpg", description: "Overlevenden van een ruimteschip crash op een bizarre planeet." },
+            { id: 40, title: "Pantheon", year: "2022", poster: "https://image.tmdb.org/t/p/w500/xi8DKLkkeRc7xqrsZCCPblcPjK.jpg", description: "Uploaded Intelligences veranderen de wereld voorgoed." },
+            { id: 41, title: "Reacher", year: "2022", poster: "https://image.tmdb.org/t/p/w500/3NsRt9SjZxH9FmA0WZuzv6MwzVF.jpg", description: "Een ex-militair onderzoekt een samenzwering in een klein stadje." },
+            { id: 42, title: "The Penguin", year: "2024", poster: "https://image.tmdb.org/t/p/w500/aZMPJQsPXELq5pJiifCOAhHDvJc.jpg", description: "Oswald Cobblepot's opkomst in de Gotham onderwereld." },
+            { id: 43, title: "Agatha All Along", year: "2024", poster: "https://image.tmdb.org/t/p/w500/4uOWPgofIl8yqnZZj2RYnkr7sPi.jpg", description: "Agatha Harkness verzamelt een coven om de Witches' Road te bewandelen." },
+            { id: 44, title: "Disclaimer", year: "2024", poster: "https://image.tmdb.org/t/p/w500/xtpHy04WLK2wfKU4APrANZ4VfhA.jpg", description: "Een documentairemaker wordt geconfronteerd met een roman over haar verleden." },
+            { id: 45, title: "Nobody Wants This", year: "2024", poster: "https://image.tmdb.org/t/p/w500/sHEG0GWpUaeSuODa3tUqfwdy16H.jpg", description: "Een podcast host en een rabbi beginnen een onwaarschijnlijke relatie." },
+            { id: 46, title: "Monsters: The Lyle and Erik Menendez Story", year: "2024", poster: "https://image.tmdb.org/t/p/w500/jhXn5hdPxYC8AYVbjJf05KQVQRW.jpg", description: "De beruchte zaak van de Menendez broers." },
+            { id: 47, title: "The Perfect Couple", year: "2024", poster: "https://image.tmdb.org/t/p/w500/5c0SHbqLyIqjvA5UtCwvxzxGaWo.jpg", description: "Een bruiloft wordt verstoord door een moord op Nantucket." },
+            { id: 48, title: "English Teacher", year: "2024", poster: "https://image.tmdb.org/t/p/w500/6cxEiT6TYeY7ViLQN7zcxRgGPKD.jpg", description: "Een queer leraar navigeert controverses op een Texaanse school." },
+            { id: 49, title: "Landman", year: "2024", poster: "https://image.tmdb.org/t/p/w500/rpIWl1euQcpgH8RPJPZ0xXZ6ATE.jpg", description: "De olie-industrie in West-Texas door de ogen van een crisis manager." },
+            { id: 50, title: "Black Doves", year: "2024", poster: "https://image.tmdb.org/t/p/w500/zUjmtfM9eBaLdLSyY8pXfJUZYTW.jpg", description: "Een spion en haar huurmoordenaar vriend jagen op de moordenaars van haar minnaar." }
+        ];
+        
+        // Initialize
+        loadData();
+        allSeries = popularSeries.filter(s => 
+            !userData.seen.find(x => x.id === s.id) &&
+            !userData.watchlist.find(x => x.id === s.id) &&
+            !userData.skipped.includes(s.id)
+        );
+        showNextCard();
+        
+        function showNextCard() {
+            const container = document.getElementById('cardContainer');
+            
+            if (allSeries.length === 0) {
+                container.innerHTML = '<div class="empty-state">🎉 Je hebt alle series gezien!<br><br>Check je watchlist voor aanbevelingen.</div>';
+                return;
+            }
+            
+            const series = allSeries[0];
+            
+            container.innerHTML = `
+                <div class="card" id="currentCard">
+                    <div class="swipe-indicator left">GEZIEN</div>
+                    <div class="swipe-indicator right">WATCHLIST</div>
+                    <img class="card-poster" src="${series.poster}" alt="${series.title}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22450%22><rect fill=%22%23333%22 width=%22300%22 height=%22450%22/><text fill=%22%23666%22 x=%22150%22 y=%22225%22 text-anchor=%22middle%22>No Image</text></svg>'">
+                    <div class="card-info">
+                        <div class="card-title">${series.title}</div>
+                        <div class="card-meta">${series.year}</div>
+                        <div class="card-description">${series.description}</div>
+                    </div>
+                </div>
+            `;
+            
+            currentCard = document.getElementById('currentCard');
+            initDrag(currentCard);
+        }
+        
+        // Drag functionality
+        function initDrag(card) {
+            let startX, startY, currentX, currentY;
+            let isDragging = false;
+            
+            card.addEventListener('mousedown', dragStart);
+            card.addEventListener('touchstart', dragStart, { passive: true });
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('touchmove', drag, { passive: true });
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('touchend', dragEnd);
+            
+            function dragStart(e) {
+                isDragging = true;
+                card.classList.add('dragging');
+                startX = e.type === 'mousedown' ? e.clientX : e.touches[0].clientX;
+                startY = e.type === 'mousedown' ? e.clientY : e.touches[0].clientY;
+            }
+            
+            function drag(e) {
+                if (!isDragging) return;
+                e.preventDefault();
+                
+                currentX = (e.type === 'mousemove' ? e.clientX : e.touches[0].clientX) - startX;
+                currentY = (e.type === 'mousemove' ? e.clientY : e.touches[0].clientY) - startY;
+                
+                const rotation = currentX * 0.1;
+                card.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${rotation}deg)`;
+                
+                // Show indicators
+                const leftIndicator = card.querySelector('.swipe-indicator.left');
+                const rightIndicator = card.querySelector('.swipe-indicator.right');
+                
+                if (currentX < -50) {
+                    leftIndicator.style.opacity = Math.min(1, Math.abs(currentX) / 100);
+                    rightIndicator.style.opacity = 0;
+                } else if (currentX > 50) {
+                    rightIndicator.style.opacity = Math.min(1, currentX / 100);
+                    leftIndicator.style.opacity = 0;
+                } else {
+                    leftIndicator.style.opacity = 0;
+                    rightIndicator.style.opacity = 0;
+                }
+            }
+            
+            function dragEnd() {
+                if (!isDragging) return;
+                isDragging = false;
+                card.classList.remove('dragging');
+                
+                if (currentX < -100) {
+                    markSeen();
+                } else if (currentX > 100) {
+                    addToWatchlist();
+                } else {
+                    card.style.transform = '';
+                    const indicators = card.querySelectorAll('.swipe-indicator');
+                    indicators.forEach(i => i.style.opacity = 0);
+                }
+            }
+        }
+        
+        function markSeen() {
+            if (allSeries.length === 0) return;
+            pendingRating = allSeries[0];
+            document.getElementById('ratingSeriesName').textContent = pendingRating.title;
+            document.getElementById('ratingModal').classList.add('show');
+        }
+        
+        function rateSeries(liked) {
+            document.getElementById('ratingModal').classList.remove('show');
+            
+            userData.seen.push({
+                id: pendingRating.id,
+                title: pendingRating.title,
+                poster: pendingRating.poster,
+                year: pendingRating.year,
+                liked: liked
+            });
+            
+            allSeries.shift();
+            saveData();
+            showNextCard();
+            pendingRating = null;
+        }
+        
+        function addToWatchlist() {
+            if (allSeries.length === 0) return;
+            const series = allSeries.shift();
+            
+            userData.watchlist.push({
+                id: series.id,
+                title: series.title,
+                poster: series.poster,
+                year: series.year
+            });
+            
+            saveData();
+            showNextCard();
+        }
+        
+        function skip() {
+            if (allSeries.length === 0) return;
+            const series = allSeries.shift();
+            userData.skipped.push(series.id);
+            saveData();
+            showNextCard();
+        }
+        
+        function showList(type) {
+            const listView = document.getElementById('listView');
+            const swipeView = document.getElementById('swipeView');
+            const listContent = document.getElementById('listContent');
+            const listTitle = document.getElementById('listTitle');
+            
+            swipeView.classList.add('hide');
+            listView.classList.add('show');
+            
+            const items = type === 'seen' ? userData.seen : userData.watchlist;
+            listTitle.textContent = type === 'seen' ? '👁️ Gezien' : '📺 Watchlist';
+            
+            if (items.length === 0) {
+                listContent.innerHTML = '<div class="empty-state">Nog niks hier!</div>';
+                return;
+            }
+            
+            listContent.innerHTML = items.map(item => `
+                <div class="list-item">
+                    <img src="${item.poster}" alt="${item.title}">
+                    <div class="list-item-info">
+                        <div class="list-item-title">${item.title}</div>
+                        <div class="list-item-meta">${item.year || ''}</div>
+                    </div>
+                    ${type === 'seen' ? `<div class="list-item-rating">${item.liked ? '👍' : '👎'}</div>` : ''}
+                </div>
+            `).join('');
+        }
+        
+        function hideList() {
+            document.getElementById('listView').classList.remove('show');
+            document.getElementById('swipeView').classList.remove('hide');
+        }
+    </script>
+</body>
+</html>
